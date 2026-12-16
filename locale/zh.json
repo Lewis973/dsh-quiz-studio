@@ -1,0 +1,23 @@
+{
+  "meta": {
+    "title": "自学出题",
+    "description": "AI 出新题卷：先规划考点再按考点写题，程序规则审核 + 模型独立审稿双层把关，审不过先重写再审。题型可自定义增删改，章节/难度/卷数可选，A4 实时预览，导出教师版/学生版 PDF 与分享包，也可直接用系统打印存 PDF（不依赖 Chrome，手机与鸿蒙同样可用）；出题支持断点续跑（关窗口、重启都能接着写），导入支持任意格式文件；知识点卡片可按章节与 A/B/C 浏览并整本导出。插件不含任何科目，题库请在会话中导入。",
+    "detail": "docs/DETAIL.md"
+  },
+  "ui": {
+    "tabPaper": "出卷",
+    "tabCards": "知识点",
+    "tabImport": "导入",
+    "tabSettings": "设置",
+    "assemble": "生成新题卷",
+    "reassemble": "重新组卷",
+    "exportTeacher": "导出教师版 PDF",
+    "exportStudent": "导出学生版 PDF",
+    "swap": "换题",
+    "edit": "改题",
+    "collapseAnswers": "预览时收起答案",
+    "disabledTitle": "自学出题已关闭",
+    "disabledBody": "开启后即可出题、浏览知识点与导出 PDF。数据与已生成的试卷都保留着。",
+    "enable": "开启任务"
+  }
+}

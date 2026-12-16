@@ -1,0 +1,17 @@
+# dsh-quiz-studio bundle layer.
+#
+# `name` 是包名（通过 profile 的 node_modules 解析），不是相对路径。
+# config 全部有默认值，空配置不会弄崩启动。
+#
+# 可选配置（在 profile 的 cordis.patch.yml 覆盖，patch 会整体替换 config）：
+#   - id: dsh-quiz-studio
+#     config:
+#       outputDir: D:/Study/自学出题    # 学习目录，默认 <用户文档>/自学出题
+#       enabled: true                  # 任务总开关
+#       pdfEngine: auto                # auto | chrome | xelatex
+#       auditOnGenerate: true          # 出卷前自动审核
+#       aiReview: true                 # 出卷后跑独立审稿（模型自己解一遍再核对）
+- insert:
+    - id: dsh-quiz-studio
+      name: dsh-quiz-studio
+      config: {}

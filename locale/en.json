@@ -1,0 +1,23 @@
+{
+  "meta": {
+    "title": "Quiz Studio",
+    "description": "Generate brand-new exam papers with AI: plan the knowledge points first, then write one question per point, then a rule audit and an independent model review, with a repair round before anything is dropped. Question types are fully editable, chapters/difficulty/paper count are optional, live A4 preview, teacher and student PDF export, share packages, and printing to PDF through the system print dialog (no Chrome needed, works on phones and HarmonyOS); generation resumes after an interruption (closing the window or restarting DSH loses nothing), any file format can be imported, browse knowledge cards by chapter and A/B/C level and export the whole book. Ships with no subjects — import your own material in chat.",
+    "detail": "docs/DETAIL.md"
+  },
+  "ui": {
+    "tabPaper": "Paper",
+    "tabCards": "Knowledge",
+    "tabImport": "Import",
+    "tabSettings": "Settings",
+    "assemble": "Generate papers",
+    "reassemble": "Rebuild",
+    "exportTeacher": "Export teacher PDF",
+    "exportStudent": "Export student PDF",
+    "swap": "Swap question",
+    "edit": "Edit question",
+    "collapseAnswers": "Hide answers while previewing",
+    "disabledTitle": "Quiz Studio is off",
+    "disabledBody": "Turn it on to generate papers, browse knowledge cards and export PDFs. Your data and generated papers are kept.",
+    "enable": "Turn on"
+  }
+}
