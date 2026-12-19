@@ -1,6 +1,6 @@
 {
   "name": "dsh-quiz-studio",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "自学出题：AI 出新题卷的五步流水线（规划考点→按考点写题→规则审核→独立审稿→修一轮再审），题型可自定义，A4 实时预览，导出教师版/学生版 PDF 与分享包，也可直接用系统打印存 PDF（不依赖 Chrome，手机与鸿蒙可用），知识点卡片浏览与整本导出。出题支持断点续跑（关窗口、重启 DSH 都能接着写），导入支持任意格式文件。需自备题库，插件不含任何科目。",
   "type": "module",
   "main": "./lib/index.js",
@@ -18,7 +18,8 @@
     "docs",
     "icon.svg",
     "cordis.patch.yml",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "keywords": [
     "dsh",
@@ -42,7 +43,8 @@
     "url": "https://github.com/Lewis973/dsh-quiz-studio/issues"
   },
   "engines": {
-    "node": ">=22.19"
+    "node": ">=22.19",
+    "dsh": "^0.3.0-rc.2"
   },
   "dsh": {
     "bundle": {
@@ -55,5 +57,8 @@
         "@deepseek-ai/dsh-client-ui-layout"
       ]
     }
+  },
+  "scripts": {
+    "test": "node --test test.mjs"
   }
 }

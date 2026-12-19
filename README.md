@@ -14,7 +14,7 @@ dsh plugin --profile desktop add dsh-quiz-studio
 
 （`web` 端把 `desktop` 换成 `web`。）装完重启 DeepSeek Harness，左侧栏会出现「自学出题」。
 
-## 怎么开始
+## 使用（怎么开始）
 
 1. 打开「自学出题」→「＋ 新建科目」，填科目名，选公式载体（LaTeX 或 HTML 上下标）
 2. 在**会话里**把资料路径发给我（MinerU 目录 / `full.md` / `content_list.json` / 题库 JSON），说一句「导入到自学出题」，插件会自动识别科目与章节
