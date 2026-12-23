@@ -116,6 +116,15 @@ dsh plugin --profile desktop add dsh-quiz-studio
 - 中文 PDF 里的文字提不出来（多为 CID 字体），这类文件只能归档，等 MinerU 解析后再导入
 - 断点续跑只在同一份出卷参数下生效：改了章节、题量或难度，会当成新的一份卷
 
+## 文件地图
+
+- `lib/` — 全部代码（19 个文件）：`index.js` 主机端总入口，`client.js` 界面；`quality.js` 规则唯一来源；`blueprint.js` → `ai-questions.js` → `audit.js` → `review.js` → `assemble.js` 出题流水线；`ingest.js` 导入；`cards.js` + `recycle.js` 知识点；`render.js` + `output.js` + `share.js` 渲染与输出；`storage.js` + `subjects.js` 存储；`util.js`、`ai.js` 公共。
+- `assets/katex/` — 内置 KaTeX 公式引擎（`katex.min.js`、`katex.min.css`、`contrib/auto-render.min.js`、`fonts/` 60 个字体，约 1 MB，断网可用）。
+- `locale/` — 界面文字：`zh.json`、`en.json`。
+- `docs/` — `DETAIL.md` 市场详情页正文、`preview.svg` 预览图。
+- `scripts/` — 开发用测试（不随插件发布）：`smoke.mjs`、`verify-client.mjs`、`visual.mjs`。
+- 根目录：`package.json`、`README.md`、`LICENSE`、`icon.svg`、`cordis.patch.yml`、`.gitignore`、`CHANGELOG.md`、`test.mjs`。
+
 ## License
 
 MIT

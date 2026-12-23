@@ -7,7 +7,7 @@
  */
 import { readFileSync } from 'node:fs'
 
-const code = readFileSync('D:/Deepseek Harness/Work/自学出题/dsh-quiz-studio/lib/client.js', 'utf8')
+const code = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
 
 // ── 极简 React 替代（只提供 client.js 顶层的使用面） ──
 const React = {
