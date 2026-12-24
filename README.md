@@ -18,12 +18,14 @@ dsh plugin --profile desktop add dsh-quiz-studio
 
 1. 打开「自学出题」→「＋ 新建科目」，填科目名，选公式载体（LaTeX 或 HTML 上下标）
 2. 在**会话里**把资料路径发给我（MinerU 目录 / `full.md` / `content_list.json` / 题库 JSON），说一句「导入到自学出题」，插件会自动识别科目与章节
-3. 回「出卷」页：选章节、填题型数量、设总分 → 点「生成新题卷」
+3. 回「出卷」页：选章节、填题型数量、设总分 → 点「生成新题卷」。写完后若有缺口会自动补满（最多 3 轮），不用手动点补题
 4. 预览确认 → 导出 PDF 或打分享包
+
+也可以在对话里直接说「用自学出题，按 <科目> 出一套 100 分卷，给我 PDF」：模型调用 **quiz_make** 一次，内部完成 出题 → 自动补满 → 导出 PDF，并直接返回文件路径。想固定本科目的出题偏好，可用 **quiz_rules** 设置「本科目出题守则」（最多 12 条）。
 
 ## 出题流水线
 
-不是「一句话让模型出 8 道题」，而是五步：
+不是「一句话让模型出 8 道题」，而是分阶段核验：
 
 | 步 | 做什么 |
 |---|---|
@@ -31,12 +33,17 @@ dsh plugin --profile desktop add dsh-quiz-studio
 | 2 按考点写题 | 每个考点锁定章节/题型/难度，模型只能写这一个，串题会打回 |
 | 3 规则审核 | 结构、答案、公式、查重、选项线索、答案泄漏、解析质量、自包含等，error 直接打回重写 |
 | 4 独立审稿 | 模型**先自己解一遍**再和给定答案比对，六个维度打分；`fail` 才丢题，`suggest` 只记录 |
-| 5 存疑重写 | 审不过的题带着问题重写，重写完再审一次，还不过才丢，丢的原因显示在界面上 |
+| 5 存疑重写 | 审不过的题带着问题重写一次，重写完再审一次，还不过才丢，丢的原因显示在界面上（不无限重写） |
+| 6 自动补满 | 还有缺口就自动按缺口继续补，最多 3 轮；仍缺会如实告诉你差多少，不偷偷凑数 |
 
-任何一步少做题都如实记进「缺口」，不硬凑。
+每个通过审稿的题都带一条逐题验收记录（reviewRecord）。出题守则、审稿六维、题解质量、泄题检查都写进提示词，答案正确性永远优先。
 
 ## 功能
 
+- **自动补满**：出完自动补缺，不用再点「补题」；删掉不想要的卷＝放弃那一套，不再弹黄条提示，剩下的卷照常保留
+- **一句话出卷**：对话里调用 quiz_make，等出完、补满、导出 PDF，直接给文件路径
+- **本科目出题守则**：quiz_rules 最多 12 条，蓝图/写题/审稿/修复都会看到
+- **人话报错**：超时、格式坏、没选模型等给中文原因 + 下一步，不甩技术错误
 - **断点续跑**：出题中途关窗口、重启 DSH、模型卡住都不怕。每写完一批就存盘，下次打开自动接着写，**已写好的题一道都不会重写**
 - **真进度条**：百分比 + 已写/目标题数 + 预计剩余时间，出题中随时可停
 - **题型完全可自定义**：右键题型可改名、改每题分值、删除；「＋ 新题型」可加任意题型，勾「有选项」「需要评分点」后，提示词、答案校验、卷面留白、分值权重全部自动跟上
@@ -110,6 +117,7 @@ dsh plugin --profile desktop add dsh-quiz-studio
 
 - 答案正确性依赖模型自审：审稿会自己解一遍再比对，但它自己也可能解错
 - 耗时随题量增长：15 题约 5 分钟，45 题全卷约 10–15 分钟，瓶颈是模型输出速度
+- 自动补题最多 3 轮；3 轮后仍缺会如实报告，可再调 quiz_topup / 界面按钮补一次
 - 审稿每批最多 8 道
 - 跨卷查重只提醒不拦
 - 「导出 PDF」需要本机有 Chrome / Edge 或 XeLaTeX；没有时用「打印 / 存 PDF」，任何平台都行
@@ -118,7 +126,7 @@ dsh plugin --profile desktop add dsh-quiz-studio
 
 ## 文件地图
 
-- `lib/` — 全部代码（19 个文件）：`index.js` 主机端总入口，`client.js` 界面；`quality.js` 规则唯一来源；`blueprint.js` → `ai-questions.js` → `audit.js` → `review.js` → `assemble.js` 出题流水线；`ingest.js` 导入；`cards.js` + `recycle.js` 知识点；`render.js` + `output.js` + `share.js` 渲染与输出；`storage.js` + `subjects.js` 存储；`util.js`、`ai.js` 公共。
+- `lib/` — 全部代码（20 个文件）：`index.js` 主机端总入口，`client.js` 界面；`errors.js` 用户可读错误；`quality.js` 规则唯一来源；`blueprint.js` → `ai-questions.js` → `audit.js` → `review.js` → `assemble.js` 出题流水线；`ingest.js` 导入；`cards.js` + `recycle.js` 知识点；`render.js` + `output.js` + `share.js` 渲染与输出；`storage.js` + `subjects.js` 存储；`util.js`、`ai.js` 公共。
 - `assets/katex/` — 内置 KaTeX 公式引擎（`katex.min.js`、`katex.min.css`、`contrib/auto-render.min.js`、`fonts/` 60 个字体，约 1 MB，断网可用）。
 - `locale/` — 界面文字：`zh.json`、`en.json`。
 - `docs/` — `DETAIL.md` 市场详情页正文、`preview.svg` 预览图。

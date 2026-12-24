@@ -188,9 +188,83 @@ test('papers: deleting a paper syncs batch.done (no stale done, no duplicate leg
   const after = await actions.papers({ subjectId: 's2' })
   assert.equal(after.batches.length, 1)
   assert.equal(after.batches[0].batchId, 'batch-del-1')
-  assert.deepEqual(after.batches[0].missing, [1])
+  // 删卷＝不要了：不再提示还差第 2 套，legacy 反推也不回来
+  assert.deepEqual(after.batches[0].missing, [])
   const saved = JSON.parse(readFileSync(join(state, 'batches', 'batch-del-1.json'), 'utf8'))
   assert.equal(saved.done.length, 1)
   assert.equal(saved.done[0].paperId, 'd0')
-  assert.equal(saved.status, 'partial')
+  assert.deepEqual(saved.dismissed, [1])
+  assert.equal(saved.status, 'done')
+  assert.deepEqual(after.batches[0].dismissed, [1])
+})
+
+test('batch: dismissed sets are not missing', async () => {
+  const { missingSetsOf } = await import('./lib/storage.js')
+  assert.deepEqual(missingSetsOf({ totalSets: 3, done: [{ setIndex: 0 }], dismissed: [1] }), [2])
+  assert.deepEqual(missingSetsOf({ totalSets: 2, done: [], dismissed: [0, 1] }), [])
+})
+
+test('errors: technical failures become plain Chinese', async () => {
+  const { humanError } = await import('./lib/errors.js')
+  assert.match(humanError('模型没有返回文本（chunk: 无；finish: {"kind":"error"}）'), /没有返回内容/)
+  assert.match(humanError("Unexpected token '<' in JSON at position 3"), /格式不完整/)
+  assert.match(humanError('没有可用的出题模型'), /还没有选出题模型/)
+  assert.equal(humanError('这张卷子没有缺口，不需要补题'), '这张卷子没有缺口，不需要补题')
+})
+
+test('quality: subject rules capped to 12 x 200 chars', async () => {
+  const { subjectRulesOf, subjectRulesText } = await import('./lib/quality.js')
+  const got = subjectRulesOf({ rules: Array.from({ length: 15 }, (_, i) => String(i).padEnd(250, 'x')) })
+  assert.equal(got.length, 12)
+  assert.ok(got.every(r => r.length === 200))
+  assert.match(subjectRulesText({ rules: ['先给条件', '多考应用'] }), /先给条件/)
+})
+
+test('topup: params are exact gap counts with merge target', async () => {
+  const { topUpParamsOf } = await import('./lib/index.js')
+  const p = topUpParamsOf({
+    id: 'p1', subject: 's', gaps: [{ type: 'a', missing: 2 }, { type: 'b', missing: 1 }],
+    sections: [{ type: 'a', scorePer: 3 }, { type: 'b', scorePer: 4 }],
+    setIndex: 1, totalSets: 3, questions: [{ chapter: 2 }], difficulty: 2, version: 'student', customNote: 'x',
+  })
+  assert.deepEqual(p.counts, { a: 2, b: 1 })
+  assert.equal(p.totalScore, 10)
+  assert.equal(p.mergeIntoPaperId, 'p1')
+  assert.equal(p.setIndex, 1)
+  assert.equal(p.totalSets, 3)
+  assert.deepEqual(p.chapters, [2])
+  assert.equal(p.difficulty, 2)
+  assert.equal(p.version, 'student')
+  assert.equal(topUpParamsOf({ gaps: [] }), null)
+})
+
+test('assembleStart: auto tops up gaps within 3 rounds', async () => {
+  const { actions, __setServices } = await import('./lib/index.js')
+  await actions.saveSettings({ patch: { enabled: true, aiModel: { mode: 'custom', provider: 'fake', model: 'fake' } } })
+  __setServices({ llm: {} })
+  const made = await actions.createSubject({ input: { name: 'AutoTopup', chapters: [{ title: 'Ch1' }], sections: [{ type: 'single', label: '单选题', count: 5, scorePer: 10 }] } })
+  const calls = []
+  const orig = actions.assemble
+  actions.assemble = async (params) => {
+    calls.push(params)
+    const round = calls.length
+    const gaps = round <= 2 ? [{ type: 'single', label: '单选题', requested: 5, made: 1, missing: 4 }] : []
+    const paper = { id: 'fake-' + round, title: 'T', totalCount: round <= 2 ? 1 : 5, totalScore: 50, gaps, sections: [{ type: 'single', count: round <= 2 ? 1 : 5 }], questions: [{ chapter: 1 }], pipeline: { steps: [], dropped: [] }, setIndex: 0, totalSets: 1 }
+    return { ok: true, paper, gaps, dropped: [], repaired: 0, reviewed: 0 }
+  }
+  try {
+    const started = await actions.assembleStart({ subjectId: made.id, chapters: [1], counts: { single: 5 }, totalScore: 50 })
+    let poll
+    for (let i = 0; i < 200; i += 1) {
+      poll = await actions.assemblePoll({ jobId: started.jobId })
+      if (poll.status !== 'running') break
+      await new Promise(r => setTimeout(r, 20))
+    }
+    assert.equal(poll.status, 'done')
+    assert.equal(calls.length, 3)
+    assert.equal(calls[1].mergeIntoPaperId, 'fake-1')
+    assert.deepEqual(calls[1].counts, { single: 4 })
+    assert.equal(poll.sets[0].topupRounds, 2)
+    assert.equal(poll.papers[0].totalCount, 5)
+  } finally { actions.assemble = orig }
 })

@@ -1,5 +1,14 @@
 # 更新记录
 
+- **1.1.0**：体验与质量升级（对照 StudyHub 的出题规范，MIT，EricWang1358/dsh-web-studyhub）。
+  - 出题默认自动补满：一套卷写完后仍有缺口，自动按缺口继续补，最多 3 轮（带停止/暂停）；不用再手动点「补齐缺题」。补齐参数抽成 topUpParamsOf 单一来源（并修回补题时难度丢失）。
+  - 停掉「一直重写」：写题重试 MAX_RETRY 2→1、审稿回包重问 MAX_REASKS 2→1；修复仍只修一轮，不会无限循环。
+  - 删卷＝不要了：deletePaper 把该套记进 batch.dismissed，missingSetsOf 不再算缺；legacy 反推也尊重 dismissed；无 done 且无同组卷的旧批次自动清理（修「三套缺一套，删了还一直黄条提示」）。
+  - 新增 quiz_make：一句话出卷，内部等完成 → 自动补满 → 导出 PDF → 返回文件路径；quiz_resume / quiz_resume_set / quiz_topup / quiz_topup_all 默认等完成（wait:false 可只要 jobId）。
+  - 报错说人话：新增 lib/errors.js，把模型超时、非 JSON、无文本、未选模型等翻成中文原因 + 下一步；原始技术错误只进日志 / errorDetail。
+  - StudyHub 质量规范：本科目出题守则（subject.rules，最多 12 条×200 字，quiz_rules 读写）进入蓝图/写题/审稿/修复提示词；逐题 reviewRecord 验收记录；保留六维审稿、题解质量、泄题检查、被拒原因。
+  - 压缩：补题参数去重（原 assembleTopUp 与自动补题共用一份），补测试 21 条全过。
+
 - **1.0.9**：按 dsh-plugin-devkit 的 UI 规范重写界面：宿主主题 token（补 --brand、--warn）、:focus-visible 焦点环、aria-live / aria-label / aria-controls、prefers-reduced-motion、375px 单列布局、字号 ≥12px、点击目标 ≥32px。说明文档合并为单一来源：README 收编「文件地图」，删 docs/文件清单.md；locale 去掉未用的 ui 文案。
 
 - **1.0.8**：多场景试验后修 3 个问题：① saveSettings 白名单缺 aiReview，设置页「AI 审题」开关存不上；② 数组格式的题库 JSON 经 quiz_import 被 detectImportKind 当文档导入（题目不进库），现按 uid/stem 识别为 bank；③ 删除批次里的试卷后不同步 batch.done（过期 done 条目 + legacy 反推多出「还差第 N 套」提示）。
