@@ -83,6 +83,7 @@ test('render: katexAutoRenderScript returns the auto-render snippet', () => {
 /* ── 批次账本修复（1.0.7）：临时 DSH_HOME 隔离，不碰真实数据 ── */
 const tmpHome = mkdtempSync(join(tmpdir(), 'dsh-quiz-test-'))
 process.env.DSH_HOME = tmpHome
+process.env.DSH_SELF_QUIZ_WORKSPACE = join(tmpHome, 'workspace')
 test.after(() => rmSync(tmpHome, { recursive: true, force: true }))
 
 test('batch: claimMissingSets matches by structure and fills missing setIndex', async () => {
@@ -267,4 +268,84 @@ test('assembleStart: auto tops up gaps within 3 rounds', async () => {
     assert.equal(poll.sets[0].topupRounds, 2)
     assert.equal(poll.papers[0].totalCount, 5)
   } finally { actions.assemble = orig }
+})
+
+test('materials: list defaults all checked; selection persists and materialText only uses checked', async () => {
+  const { actions } = await import('./lib/index.js')
+  const { importDir } = await import('./lib/storage.js')
+  const { listMaterials, materialText, selectedMaterialBatches } = await import('./lib/materials.js')
+  const made = await actions.createSubject({ input: { name: 'MatOne', chapters: [{ title: 'Ch1' }], sections: [{ type: 'single', label: '单选题', count: 1, scorePer: 5 }] } })
+  const base = importDir(made.name)
+  for (const [b, txt, src, date] of [
+    ['b1', 'Alpha 资料文本', 'D:\\docs\\Alpha.pdf-11111111-1111-1111-1111-111111111111', '2026-01-01'],
+    ['b2', 'Beta 资料文本', 'D:\\docs\\Beta.docx', '2026-01-02'],
+  ]) {
+    mkdirSync(join(base, b), { recursive: true })
+    writeFileSync(join(base, b, '_blocks.json'), JSON.stringify({ blocks: [{ type: 'text', text: txt }] }))
+    writeFileSync(join(base, b, '_import.json'), JSON.stringify({ source: src, kind: 'mineru', createdAt: date }))
+  }
+  let list = listMaterials(made.name)
+  assert.equal(list.length, 2)
+  assert.ok(list.every(x => x.selected), '未动过勾选时默认全选')
+  assert.equal(list[0].name, 'Alpha.pdf')
+  const res = await actions.setMaterialSelection({ subjectId: made.id, selected: ['b1'] })
+  assert.equal(res.materials.find(x => x.batch === 'b1').selected, true)
+  assert.equal(res.materials.find(x => x.batch === 'b2').selected, false)
+  assert.match(materialText(made.name), /Alpha/)
+  assert.doesNotMatch(materialText(made.name), /Beta/)
+  await actions.setMaterialSelection({ subjectId: made.id, selected: [] })
+  assert.equal(materialText(made.name), '')
+  assert.deepEqual(selectedMaterialBatches(made.name), [])
+})
+
+test('materials: generateCards uses only checked batches; empty selection falls back to bank and reports no material', async () => {
+  const { actions } = await import('./lib/index.js')
+  const { importDir } = await import('./lib/storage.js')
+  await actions.saveSettings({ patch: { enabled: true } })
+  const made = await actions.createSubject({ input: { name: 'MatGen', chapters: [{ title: '函数' }], sections: [{ type: 'single', label: '单选题', count: 1, scorePer: 5 }] } })
+  const base = importDir(made.name)
+  for (const [b, txt] of [['g1', '函数 定义域 值域 单调性'], ['g2', '导数 切线 极值']]) {
+    mkdirSync(join(base, b), { recursive: true })
+    writeFileSync(join(base, b, '_blocks.json'), JSON.stringify({ blocks: [{ type: 'title', text: '第一章 函数', level: 1 }, { type: 'title', text: '第一节 函数的概念', level: 2 }, { type: 'text', text: txt + '。' }, { type: 'text', text: txt + '，这是核心定义。' }] }))
+    writeFileSync(join(base, b, '_import.json'), JSON.stringify({ source: 'D:\\docs\\' + b + '.pdf', kind: 'mineru', createdAt: '2026-01-0' + b.slice(-1) }))
+  }
+  await actions.setMaterialSelection({ subjectId: made.id, selected: ['g1'] })
+  const r = await actions.generateCards({ subjectId: made.id, useImport: true })
+  assert.equal(r.source, 'import')
+  assert.ok(r.totals.cards > 0)
+  await actions.setMaterialSelection({ subjectId: made.id, selected: [] })
+  await assert.rejects(() => actions.generateCards({ subjectId: made.id, useImport: true }), /没有可用于生成知识点的材料/)
+})
+
+test('materials: parse artifact path auto-imports its folder; normal file path stays a file', async () => {
+  const { actions } = await import('./lib/index.js')
+  const { isParseArtifact } = await import('./lib/materials.js')
+  assert.equal(isParseArtifact('full.md'), true)
+  assert.equal(isParseArtifact('abc_content_list.json'), true)
+  assert.equal(isParseArtifact('layout.json'), true)
+  assert.equal(isParseArtifact('第一章.docx'), false)
+  assert.equal(isParseArtifact('第一章.pdf'), false)
+  const made = await actions.createSubject({ input: { name: 'MatAdd', chapters: [{ title: 'Ch1' }], sections: [{ type: 'single', label: '单选题', count: 1, scorePer: 5 }] } })
+  const folder = join(tmpHome, 'MinerU', '测试资料.pdf-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, 'full.md'), '# 第一章 函数\n函数是一种对应关系。')
+  writeFileSync(join(folder, 'abc_content_list.json'), JSON.stringify([{ type: 'text', text: '函数是一种对应关系。' }]))
+  const out = await actions.addMaterials({ subjectId: made.id, paths: [join(folder, 'full.md')] })
+  assert.equal(out.failed.length, 0)
+  assert.equal(out.added.length, 1)
+  const m = out.materials[0]
+  assert.equal(m.name, '测试资料.pdf')
+  assert.equal(m.selected, true)
+})
+
+test('materials: blueprint prompt carries checked material excerpt', async () => {
+  const { buildBlueprint } = await import('./lib/blueprint.js')
+  let seen = ''
+  const complete = async (llm, selection, opts) => { seen = opts.prompt; return JSON.stringify({ points: [{ chapter: 1, type: 'single', point: '函数定义' }] }) }
+  await buildBlueprint({
+    complete, llm: {}, selection: { provider: 'x', model: 'y' },
+    subject: { name: '测试科', chapters: [{ chapter: 1, title: '函数' }], sections: [{ type: 'single', label: '单选题', count: 1, scorePer: 5 }] },
+    chapters: [{ chapter: 1, title: '函数' }], counts: { single: 1 }, materialText: 'MAGIC_MATERIAL_42',
+  })
+  assert.match(seen, /MAGIC_MATERIAL_42/)
 })
