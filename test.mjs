@@ -9,15 +9,20 @@ import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
-import { runPool, esc, block, clamp, readJson } from './lib/util.js'
-import { parseJson } from './lib/blueprint.js'
-import { normalizeQuestion } from './lib/ai-questions.js'
-import { CARD_PROFILES } from './lib/card-profiles.js'
-import { chaptersFromItems } from './lib/subjects.js'
-import { katexAutoRenderScript } from './lib/render.js'
-
 const ROOT = dirname(fileURLToPath(import.meta.url))
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+const tmpHome = mkdtempSync(join(tmpdir(), 'dsh-quiz-test-'))
+process.env.DSH_HOME = tmpHome
+process.env.DSH_SELF_QUIZ_WORKSPACE = join(tmpHome, 'workspace')
+test.after(() => rmSync(tmpHome, { recursive: true, force: true }))
+
+// Dynamic imports: storage.js reads DSH_HOME at module load.
+const { runPool, esc, block, clamp, readJson } = await import('./lib/util.js')
+const { parseJson } = await import('./lib/blueprint.js')
+const { normalizeQuestion } = await import('./lib/ai-questions.js')
+const { CARD_PROFILES } = await import('./lib/card-profiles.js')
+const { chaptersFromItems } = await import('./lib/subjects.js')
+const { katexAutoRenderScript } = await import('./lib/render.js')
 
 test('manifest: name, version, engines.dsh, scripts.test', () => {
   assert.equal(pkg.name, 'dsh-quiz-studio')
@@ -79,12 +84,6 @@ test('render: katexAutoRenderScript returns the auto-render snippet', () => {
   assert.ok(html.includes('renderMathInElement'))
   assert.ok(html.includes("left: '$'"))
 })
-
-/* ── 批次账本修复（1.0.7）：临时 DSH_HOME 隔离，不碰真实数据 ── */
-const tmpHome = mkdtempSync(join(tmpdir(), 'dsh-quiz-test-'))
-process.env.DSH_HOME = tmpHome
-process.env.DSH_SELF_QUIZ_WORKSPACE = join(tmpHome, 'workspace')
-test.after(() => rmSync(tmpHome, { recursive: true, force: true }))
 
 test('batch: claimMissingSets matches by structure and fills missing setIndex', async () => {
   const { claimMissingSets, missingSetsOf } = await import('./lib/storage.js')
@@ -336,6 +335,31 @@ test('materials: parse artifact path auto-imports its folder; normal file path s
   const m = out.materials[0]
   assert.equal(m.name, '测试资料.pdf')
   assert.equal(m.selected, true)
+})
+
+test('materials: rename persists; delete removes batch folders and selection entries', async () => {
+  const { actions } = await import('./lib/index.js')
+  const { importDir } = await import('./lib/storage.js')
+  const { listMaterials, readMaterialSelection } = await import('./lib/materials.js')
+  const made = await actions.createSubject({ input: { name: 'MatEdit', chapters: [{ title: 'Ch1' }], sections: [{ type: 'single', label: '单选题', count: 1, scorePer: 5 }] } })
+  const base = importDir(made.name)
+  for (const b of ['e1', 'e2', 'e3']) {
+    mkdirSync(join(base, b), { recursive: true })
+    writeFileSync(join(base, b, '_blocks.json'), JSON.stringify({ blocks: [{ text: '资料 ' + b }] }))
+    writeFileSync(join(base, b, '_import.json'), JSON.stringify({ source: 'D:\\docs\\' + b + '.pdf', kind: 'mineru', createdAt: '2026-01-01' }))
+  }
+  await actions.setMaterialSelection({ subjectId: made.id, selected: ['e1', 'e2'] })
+  const rn = await actions.renameMaterial({ subjectId: made.id, batch: 'e2', name: '新名字' })
+  assert.equal(rn.materials.find(x => x.batch === 'e2').name, '新名字')
+  assert.equal(listMaterials(made.name).find(x => x.batch === 'e2').name, '新名字')
+  assert.ok(existsSync(join(base, 'e2')))
+  const dl = await actions.deleteMaterials({ subjectId: made.id, batches: ['e1', 'e3'] })
+  assert.deepEqual(dl.materials.map(x => x.batch), ['e2'])
+  assert.equal(existsSync(join(base, 'e1')), false)
+  assert.equal(existsSync(join(base, 'e3')), false)
+  assert.equal(existsSync(join(base, 'e2')), true)
+  assert.deepEqual(readMaterialSelection(made.name), ['e2'])
+  await assert.rejects(() => actions.deleteMaterials({ subjectId: made.id, batches: ['nope'] }), /没有选中要删除的资料/)
 })
 
 test('materials: blueprint prompt carries checked material excerpt', async () => {
